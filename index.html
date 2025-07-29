@@ -86,8 +86,17 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, where, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Firebase config
-    const firebaseConfig = { /* your config here */ };
+    // Firebase config (fill with your project's actual values)
+    const firebaseConfig = {
+      apiKey: "AIzaSyAOD8znQkOOR6_4d4sm7_1OHPUmBmqL4FE",
+      authDomain: "snek-c1532.firebaseapp.com",
+      databaseURL: "https://snek-c1532-default-rtdb.firebaseio.com",
+      projectId: "snek-c1532",
+      storageBucket: "snek-c1532.appspot.com",
+      messagingSenderId: "837892367719",
+      appId: "1:837892367719:web:30711ba63232ade7c7bbc2",
+      measurementId: "G-WR1FYYMCK6"
+    };
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
@@ -107,27 +116,23 @@
     let speed = 100;
     let lastTime = 0;
 
-    // Retina & grid dimensions
+    // Retina & grid dims
     const ratio = window.devicePixelRatio || 1;
     let cols, rows, logicalW, logicalH;
 
-    // DOM
+    // DOM refs
     const container = document.getElementById('game-container');
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
 
     function resizeCanvas() {
-      // Calculate CSS pixel size
       const w = Math.floor(container.clientWidth / GRID_SIZE) * GRID_SIZE;
       const h = Math.floor(container.clientWidth * 0.75 / GRID_SIZE) * GRID_SIZE;
-      // Apply CSS size
       canvas.style.width = w + 'px';
       canvas.style.height = h + 'px';
-      // Set backing store size for HiDPI
       canvas.width = w * ratio;
       canvas.height = h * ratio;
       ctx.scale(ratio, ratio);
-      // Compute logical drawing dims
       logicalW = canvas.width / ratio;
       logicalH = canvas.height / ratio;
       cols = logicalW / GRID_SIZE;
@@ -141,15 +146,10 @@
     resizeCanvas();
 
     function draw() {
-      // Clear full board
       ctx.fillStyle = BG_COLOR;
       ctx.fillRect(0, 0, logicalW, logicalH);
-
-      // Draw snake
       ctx.fillStyle = SNAKE_COLOR;
       snake.forEach(s => ctx.fillRect(s.x * GRID_SIZE, s.y * GRID_SIZE, GRID_SIZE, GRID_SIZE));
-
-      // Draw food
       ctx.fillStyle = FOOD_COLOR;
       ctx.fillRect(food.x * GRID_SIZE, food.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
     }
@@ -160,15 +160,8 @@
       if (head.x === food.x && head.y === food.y) {
         score++;
         placeFood();
-      } else {
-        snake.pop();
-      }
-      // Check collisions
-      if (
-        head.x < 0 || head.y < 0 ||
-        head.x >= cols || head.y >= rows ||
-        snake.slice(1).some(s => s.x === head.x && s.y === head.y)
-      ) {
+      } else snake.pop();
+      if (head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows || snake.slice(1).some(s => s.x === head.x && s.y === head.y)) {
         gameOver = true;
       }
     }
@@ -177,114 +170,86 @@
       if (gameOver) return showGameOverScreen();
       if (ts - lastTime > speed) {
         lastTime = ts;
-        update();
-        draw();
+        update(); draw();
       }
       requestAnimationFrame(loop);
     }
 
     function placeFood() {
       do {
-        food = {
-          x: Math.floor(Math.random() * cols),
-          y: Math.floor(Math.random() * rows)
-        };
+        food = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * rows) };
       } while (snake.some(s => s.x === food.x && s.y === food.y));
     }
 
     function initGame() {
-      if (!playerName) {
-        playerName = prompt('Enter your name:', 'Guest') || 'Guest';
-      }
-      const startX = Math.floor(cols / 2);
-      const startY = Math.floor(rows / 2);
-      snake = [{ x: startX, y: startY }];
+      if (!playerName) playerName = prompt('Enter your name:', 'Guest') || 'Guest';
+      snake = [{ x: Math.floor(cols/2), y: Math.floor(rows/2) }];
       placeFood();
-      dx = dy = 0;
-      score = 0;
-      gameOver = false;
+      dx = dy = 0; score = 0; gameOver = false;
       document.getElementById('play-again-button').style.display = 'none';
       lastTime = 0;
-      draw();
-      requestAnimationFrame(loop);
+      draw(); requestAnimationFrame(loop);
     }
 
     document.addEventListener('keydown', e => {
       const key = e.key;
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) e.preventDefault();
-      if ((key === 'ArrowLeft' || key.toLowerCase() === 'a') && dy === 0) { dx = -1; dy = 0; }
-      if ((key === 'ArrowUp'   || key.toLowerCase() === 'w') && dx === 0) { dx = 0; dy = -1; }
-      if ((key === 'ArrowRight'|| key.toLowerCase() === 'd') && dy === 0) { dx = 1; dy = 0; }
-      if ((key === 'ArrowDown' || key.toLowerCase() === 's') && dx === 0) { dx = 0; dy = 1; }
-      if (key.toLowerCase() === 'r') initGame();
+      if ((key==='ArrowLeft'||key.toLowerCase()==='a')&&dy===0){dx=-1;dy=0}
+      if ((key==='ArrowUp'||key.toLowerCase()==='w')&&dx===0){dx=0;dy=-1}
+      if ((key==='ArrowRight'||key.toLowerCase()==='d')&&dy===0){dx=1;dy=0}
+      if ((key==='ArrowDown'||key.toLowerCase()==='s')&&dx===0){dx=0;dy=1}
+      if (key.toLowerCase()==='r') initGame();
     });
 
     async function showGameOverScreen() {
-      canvas.classList.add('fade-out');
-      await new Promise(r => setTimeout(r, 400));
-      ctx.fillStyle = BG_COLOR;
-      ctx.fillRect(0, 0, logicalW, logicalH);
-      ctx.fillStyle = SNAKE_COLOR;
-      ctx.font = "24px 'Press Start 2P'";
-      ctx.textAlign = 'center';
-      ctx.fillText('GAME OVER', logicalW/2, logicalH/2 - 20);
-      ctx.fillText('Score: ' + score, logicalW/2, logicalH/2 + 10);
-      let rankText = 'Offline';
-      try {
-        const data = await fetchLeaderboard();
-        const entry = data.find(e => e.name === playerName);
-        rankText = entry ? 'Rank: ' + (data.indexOf(entry)+1) : 'LOSER';
-      } catch {}
-      ctx.fillText(rankText, logicalW/2, logicalH/2 + 40);
-      document.getElementById('play-again-button').style.display = 'block';
-      canvas.classList.remove('fade-out');
+      canvas.classList.add('fade-out'); await new Promise(r=>setTimeout(r,400));
+      ctx.fillStyle=BG_COLOR; ctx.fillRect(0,0,logicalW,logicalH);
+      ctx.fillStyle=SNAKE_COLOR; ctx.font="24px 'Press Start 2P'"; ctx.textAlign='center';
+      ctx.fillText('GAME OVER', logicalW/2, logicalH/2-20);
+      ctx.fillText('Score: '+score, logicalW/2, logicalH/2+10);
+      let rankText='Offline';
+      try{const data=await fetchLeaderboard(); const ent=data.find(e=>e.name===playerName);
+        rankText=ent?`Rank: ${data.indexOf(ent)+1}`:'LOSER';}catch{}
+      ctx.fillText(rankText,logicalW/2,logicalH/2+40);
+      document.getElementById('play-again-button').style.display='block'; canvas.classList.remove('fade-out');
     }
 
     async function submitScore() {
-      try {
-        const ref = collection(db, 'leaderboard');
-        const qName = query(ref, where('name','==', playerName));
-        const snap = await getDocs(qName);
-        if (!snap.empty) {
-          const docRef = doc(db, 'leaderboard', snap.docs[0].id);
-          const oldScore = snap.docs[0].data().score;
-          if (score > oldScore) await updateDoc(docRef, { score });
-        } else {
-          await addDoc(ref, { name: playerName, score, timestamp: new Date() });
-        }
+      try{
+        const ref=collection(db,'leaderboard');
+        const qName=query(ref,where('name','==',playerName));
+        const snap=await getDocs(qName);
+        if(!snap.empty){const docRef=doc(db,'leaderboard',snap.docs[0].id);
+          const oldScore=snap.docs[0].data().score;
+          if(score>oldScore) await updateDoc(docRef,{score});
+        } else await addDoc(ref,{name:playerName,score,timestamp:new Date()});
         fetchLeaderboard().then(updateLeaderboardDisplay);
-      } catch {}
+      }catch{}
     }
 
-    async function fetchLeaderboard() {
-      const ref = collection(db, 'leaderboard');
-      const qTop = query(ref, orderBy('score','desc'), limit(10));
-      const snap = await getDocs(qTop);
-      return snap.docs.map(d => d.data());
+    async function fetchLeaderboard(){
+      const ref=collection(db,'leaderboard');
+      const qTop=query(ref,orderBy('score','desc'),limit(10));
+      const snap=await getDocs(qTop);
+      return snap.docs.map(d=>d.data());
     }
 
-    function updateLeaderboardDisplay(data) {
-      const div = document.getElementById('leaderboard');
-      div.innerHTML = '';
-      const tbl = document.createElement('table');
-      const hdr = tbl.insertRow();
-      ['#','Name','Score'].forEach(t => hdr.insertCell().textContent = t);
-      data.forEach((e,i) => {
-        const r = tbl.insertRow();
-        [i+1, e.name, e.score].forEach(v => r.insertCell().textContent = v);
-      });
+    function updateLeaderboardDisplay(data){
+      const div=document.getElementById('leaderboard'); div.innerHTML='';
+      const tbl=document.createElement('table'); const hdr=tbl.insertRow();
+      ['#','Name','Score'].forEach(t=>hdr.insertCell().textContent=t);
+      data.forEach((e,i)=>{const r=tbl.insertRow();[i+1,e.name,e.score].forEach(v=>r.insertCell().textContent=v)});
       div.appendChild(tbl);
     }
 
-    document.getElementById('full-screen-button').addEventListener('click', () => {
-      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    document.getElementById('full-screen-button').addEventListener('click',()=>{
+      document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
     });
-    document.getElementById('play-again-button').addEventListener('click', initGame);
+    document.getElementById('play-again-button').addEventListener('click',initGame);
 
-    // Start
     initGame();
-    fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => {
-      document.getElementById('leaderboard').innerHTML = '<p>Offline</p>';
+    fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{
+      document.getElementById('leaderboard').innerHTML='<p>Offline</p>';
     });
   </script>
 </body>
