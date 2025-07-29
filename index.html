@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Retro Blocky Snake</title>
@@ -86,15 +86,18 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, where, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const firebaseConfig = { /* ... your config ... */ };
+    // Firebase config
+    const firebaseConfig = { /* your config here */ };
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    // Game constants
     const GRID_SIZE = 20;
     const SNAKE_COLOR = "#0f0";
     const FOOD_COLOR = "#f00";
     const BG_COLOR = "#222";
 
+    // State
     let snake = [];
     let food = {};
     let score = 0;
@@ -104,19 +107,31 @@
     let speed = 100;
     let lastTime = 0;
 
+    // Retina & grid dimensions
+    const ratio = window.devicePixelRatio || 1;
+    let cols, rows, logicalW, logicalH;
+
+    // DOM
     const container = document.getElementById('game-container');
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
 
     function resizeCanvas() {
-      const ratio = window.devicePixelRatio || 1;
+      // Calculate CSS pixel size
       const w = Math.floor(container.clientWidth / GRID_SIZE) * GRID_SIZE;
       const h = Math.floor(container.clientWidth * 0.75 / GRID_SIZE) * GRID_SIZE;
+      // Apply CSS size
       canvas.style.width = w + 'px';
       canvas.style.height = h + 'px';
+      // Set backing store size for HiDPI
       canvas.width = w * ratio;
       canvas.height = h * ratio;
       ctx.scale(ratio, ratio);
+      // Compute logical drawing dims
+      logicalW = canvas.width / ratio;
+      logicalH = canvas.height / ratio;
+      cols = logicalW / GRID_SIZE;
+      rows = logicalH / GRID_SIZE;
     }
 
     window.addEventListener('resize', () => {
@@ -126,12 +141,15 @@
     resizeCanvas();
 
     function draw() {
+      // Clear full board
       ctx.fillStyle = BG_COLOR;
-      ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-      // draw snake
+      ctx.fillRect(0, 0, logicalW, logicalH);
+
+      // Draw snake
       ctx.fillStyle = SNAKE_COLOR;
       snake.forEach(s => ctx.fillRect(s.x * GRID_SIZE, s.y * GRID_SIZE, GRID_SIZE, GRID_SIZE));
-      // draw food
+
+      // Draw food
       ctx.fillStyle = FOOD_COLOR;
       ctx.fillRect(food.x * GRID_SIZE, food.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
     }
@@ -145,7 +163,12 @@
       } else {
         snake.pop();
       }
-      if (head.x < 0 || head.y < 0 || head.x >= canvas.clientWidth / GRID_SIZE || head.y >= canvas.clientHeight / GRID_SIZE || snake.slice(1).some(s => s.x === head.x && s.y === head.y)) {
+      // Check collisions
+      if (
+        head.x < 0 || head.y < 0 ||
+        head.x >= cols || head.y >= rows ||
+        snake.slice(1).some(s => s.x === head.x && s.y === head.y)
+      ) {
         gameOver = true;
       }
     }
@@ -162,7 +185,10 @@
 
     function placeFood() {
       do {
-        food = { x: Math.floor(Math.random() * (canvas.clientWidth / GRID_SIZE)), y: Math.floor(Math.random() * (canvas.clientHeight / GRID_SIZE)) };
+        food = {
+          x: Math.floor(Math.random() * cols),
+          y: Math.floor(Math.random() * rows)
+        };
       } while (snake.some(s => s.x === food.x && s.y === food.y));
     }
 
@@ -170,69 +196,68 @@
       if (!playerName) {
         playerName = prompt('Enter your name:', 'Guest') || 'Guest';
       }
-      const startX = Math.floor((canvas.clientWidth / GRID_SIZE) / 2);
-      const startY = Math.floor((canvas.clientHeight / GRID_SIZE) / 2);
+      const startX = Math.floor(cols / 2);
+      const startY = Math.floor(rows / 2);
       snake = [{ x: startX, y: startY }];
       placeFood();
-      score = 0;
       dx = dy = 0;
+      score = 0;
       gameOver = false;
       document.getElementById('play-again-button').style.display = 'none';
-      draw();
       lastTime = 0;
+      draw();
       requestAnimationFrame(loop);
     }
 
     document.addEventListener('keydown', e => {
       const key = e.key;
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) e.preventDefault();
-      if ((key === 'ArrowLeft' || key === 'a' || key === 'A') && dy === 0) { dx = -1; dy = 0; }
-      if ((key === 'ArrowUp'   || key === 'w' || key === 'W') && dx === 0) { dx = 0; dy = -1; }
-      if ((key === 'ArrowRight'|| key === 'd' || key === 'D') && dy === 0) { dx = 1; dy = 0; }
-      if ((key === 'ArrowDown' || key === 's' || key === 'S') && dx === 0) { dx = 0; dy = 1; }
-      if (key === 'r' || key === 'R') initGame();
+      if ((key === 'ArrowLeft' || key.toLowerCase() === 'a') && dy === 0) { dx = -1; dy = 0; }
+      if ((key === 'ArrowUp'   || key.toLowerCase() === 'w') && dx === 0) { dx = 0; dy = -1; }
+      if ((key === 'ArrowRight'|| key.toLowerCase() === 'd') && dy === 0) { dx = 1; dy = 0; }
+      if ((key === 'ArrowDown' || key.toLowerCase() === 's') && dx === 0) { dx = 0; dy = 1; }
+      if (key.toLowerCase() === 'r') initGame();
     });
 
     async function showGameOverScreen() {
       canvas.classList.add('fade-out');
       await new Promise(r => setTimeout(r, 400));
-      // clear & draw game over
       ctx.fillStyle = BG_COLOR;
-      ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      ctx.fillRect(0, 0, logicalW, logicalH);
       ctx.fillStyle = SNAKE_COLOR;
       ctx.font = "24px 'Press Start 2P'";
       ctx.textAlign = 'center';
-      ctx.fillText('GAME OVER', canvas.clientWidth/2, canvas.clientHeight/2 - 20);
-      ctx.fillText('Score: ' + score, canvas.clientWidth/2, canvas.clientHeight/2 + 10);
+      ctx.fillText('GAME OVER', logicalW/2, logicalH/2 - 20);
+      ctx.fillText('Score: ' + score, logicalW/2, logicalH/2 + 10);
       let rankText = 'Offline';
       try {
         const data = await fetchLeaderboard();
         const entry = data.find(e => e.name === playerName);
         rankText = entry ? 'Rank: ' + (data.indexOf(entry)+1) : 'LOSER';
       } catch {}
-      ctx.fillText(rankText, canvas.clientWidth/2, canvas.clientHeight/2 + 40);
+      ctx.fillText(rankText, logicalW/2, logicalH/2 + 40);
       document.getElementById('play-again-button').style.display = 'block';
       canvas.classList.remove('fade-out');
     }
 
     async function submitScore() {
       try {
-        const ref = collection(db,'leaderboard');
-        const qName = query(ref, where('name','==',playerName));
+        const ref = collection(db, 'leaderboard');
+        const qName = query(ref, where('name','==', playerName));
         const snap = await getDocs(qName);
         if (!snap.empty) {
-          const docRef = doc(db,'leaderboard',snap.docs[0].id);
-          const old = snap.docs[0].data().score;
-          if (score > old) await updateDoc(docRef,{ score });
+          const docRef = doc(db, 'leaderboard', snap.docs[0].id);
+          const oldScore = snap.docs[0].data().score;
+          if (score > oldScore) await updateDoc(docRef, { score });
         } else {
-          await addDoc(ref,{ name: playerName, score, timestamp: new Date() });
+          await addDoc(ref, { name: playerName, score, timestamp: new Date() });
         }
-        await submitScore; // chain
+        fetchLeaderboard().then(updateLeaderboardDisplay);
       } catch {}
     }
 
     async function fetchLeaderboard() {
-      const ref = collection(db,'leaderboard');
+      const ref = collection(db, 'leaderboard');
       const qTop = query(ref, orderBy('score','desc'), limit(10));
       const snap = await getDocs(qTop);
       return snap.docs.map(d => d.data());
@@ -245,19 +270,20 @@
       const hdr = tbl.insertRow();
       ['#','Name','Score'].forEach(t => hdr.insertCell().textContent = t);
       data.forEach((e,i) => {
-        const r=tbl.insertRow();
-        [i+1,e.name,e.score].forEach(v => r.insertCell().textContent = v);
+        const r = tbl.insertRow();
+        [i+1, e.name, e.score].forEach(v => r.insertCell().textContent = v);
       });
       div.appendChild(tbl);
     }
 
-    document.getElementById('full-screen-button').addEventListener('click', ()=>{
+    document.getElementById('full-screen-button').addEventListener('click', () => {
       document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     });
     document.getElementById('play-again-button').addEventListener('click', initGame);
 
+    // Start
     initGame();
-    fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{
+    fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => {
       document.getElementById('leaderboard').innerHTML = '<p>Offline</p>';
     });
   </script>
