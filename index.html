@@ -93,24 +93,47 @@
   <div class="main-container">
     <div id="game-container">
       <canvas id="game-canvas"></canvas>
-      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
+      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
     </div>
     <div id="leaderboard-container">
       <div id="leaderboard"></div>
       <button id="play-again-button" style="display:none;">Play Again</button>
       <button id="full-screen-button">Full Screen</button>
       <div id="mobile-controls">
-        <button id="mobile-up" aria-label="Up">↑</button>
-        <button id="mobile-left" aria-label="Left">←</button>
-        <button id="mobile-down" aria-label="Down">↓</button>
+        <button id="mobile-up"    aria-label="Up">↑</button>
+        <button id="mobile-left"  aria-label="Left">←</button>
+        <button id="mobile-down"  aria-label="Down">↓</button>
         <button id="mobile-right" aria-label="Right">→</button>
       </div>
     </div>
   </div>
 
+  <!-- Register Service Worker for offline caching -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('Service Worker registered', reg))
+          .catch(err => console.error('SW registration failed', err));
+      });
+    }
+  </script>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, where, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getFirestore,
+      enableIndexedDbPersistence,
+      collection,
+      addDoc,
+      getDocs,
+      query,
+      orderBy,
+      limit,
+      where,
+      updateDoc,
+      doc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Firebase config
     const firebaseConfig = {
@@ -125,6 +148,11 @@
     };
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+
+    // Enable offline persistence
+    enableIndexedDbPersistence(db).catch(err => {
+      console.warn('Persistence failed:', err.code);
+    });
 
     // Game constants
     const GRID_SIZE = 20;
@@ -189,10 +217,7 @@
       } else {
         snake.pop();
       }
-      if (
-        head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows ||
-        snake.slice(1).some(s => s.x === head.x && s.y === head.y)
-      ) {
+      if (head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows || snake.slice(1).some(s => s.x === head.x && s.y === head.y)) {
         gameOver = true;
       }
     }
@@ -234,6 +259,23 @@
       return snap.docs.map(d => d.data());
     }
 
+    async function submitScore() {
+      try {
+        const refCol = collection(db, 'leaderboard');
+        const qName = query(refCol, where('name','==', playerName));
+        const snap = await getDocs(qName);
+        if (!snap.empty) {
+          const docRef = doc(db, 'leaderboard', snap.docs[0].id);
+          const oldScore = snap.docs[0].data().score;
+          if (score > oldScore) await updateDoc(docRef, { score });
+        } else {
+          await addDoc(refCol, { name: playerName, score, timestamp: new Date() });
+        }
+      } catch (e) {
+        console.warn('Submit score failed', e);
+      }
+    }
+
     function initGame() {
       if (!playerName) playerName = prompt('Enter your name:', 'Guest') || 'Guest';
       snake = [{ x: Math.floor(cols/2), y: Math.floor(rows/2) }];
@@ -260,10 +302,10 @@
     });
 
     // Mobile button controls
-    document.getElementById('mobile-up').addEventListener('click',    () => { if(dy!==1){dx=0;dy=-1;} });
-    document.getElementById('mobile-left').addEventListener('click',  () => { if(dx!==1){dx=-1;dy=0;} });
-    document.getElementById('mobile-down').addEventListener('click',  () => { if(dy!==-1){dx=0;dy=1;} });
-    document.getElementById('mobile-right').addEventListener('click', () => { if(dx!==-1){dx=1;dy=0;} });
+    document.getElementById('mobile-up').addEventListener('click',    () => { if (dy !== 1) { dx = 0; dy = -1; } });
+    document.getElementById('mobile-left').addEventListener('click',  () => { if (dx !== 1) { dx = -1; dy = 0; } });
+    document.getElementById('mobile-down').addEventListener('click',  () => { if (dy !== -1){ dx = 0; dy = 1; } });
+    document.getElementById('mobile-right').addEventListener('click', () => { if (dx !== -1){ dx = 1; dy = 0; } });
 
     async function showGameOverScreen() {
       canvas.classList.add('fade-out');
@@ -275,13 +317,8 @@
       ctx.textAlign = 'center';
       ctx.fillText('GAME OVER', logicalW/2, logicalH/2 - 20);
       ctx.fillText('Score: ' + score, logicalW/2, logicalH/2 + 10);
-      let rankText = 'Offline';
-      try {
-        const data = await fetchLeaderboard();
-        const ent = data.find(e => e.name === playerName);
-        rankText = ent ? 'Rank: ' + (data.indexOf(ent) + 1) : 'LOSER';
-      } catch {}
-      ctx.fillText(rankText, logicalW/2, logicalH/2 + 40);
+      await submitScore();
+      fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => {});
       document.getElementById('play-again-button').style.display = 'block';
       canvas.classList.remove('fade-out');
     }
@@ -294,7 +331,7 @@
 
     // Start and leaderboard fetch with fallback
     initGame();
-    fetchLeaderboard().then(data => updateLeaderboardDisplay(data)).catch(() => {
+    fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => {
       const cached = localStorage.getItem('leaderboard');
       if (cached) {
         try { updateLeaderboardDisplay(JSON.parse(cached)); } catch {}
