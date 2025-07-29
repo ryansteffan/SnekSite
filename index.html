@@ -193,12 +193,35 @@
 
     document.addEventListener('keydown', e => {
       const key = e.key;
+      // Prevent arrow keys from scrolling the page
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) e.preventDefault();
-      if ((key==='ArrowLeft'||key.toLowerCase()==='a')&&dy===0){dx=-1;dy=0}
-      if ((key==='ArrowUp'||key.toLowerCase()==='w')&&dx===0){dx=0;dy=-1}
-      if ((key==='ArrowRight'||key.toLowerCase()==='d')&&dy===0){dx=1;dy=0}
-      if ((key==='ArrowDown'||key.toLowerCase()==='s')&&dx===0){dx=0;dy=1}
-      if (key.toLowerCase()==='r') initGame();
+
+      const goingUp = dy === -1;
+      const goingDown = dy === 1;
+      const goingLeft = dx === -1;
+      const goingRight = dx === 1;
+
+      if ((key === 'ArrowLeft' || key.toLowerCase() === 'a') && !goingRight) {
+        dx = -1;
+        dy = 0;
+      }
+
+      if ((key === 'ArrowUp' || key.toLowerCase() === 'w') && !goingDown) {
+        dx = 0;
+        dy = -1;
+      }
+
+      if ((key === 'ArrowRight' || key.toLowerCase() === 'd') && !goingLeft) {
+        dx = 1;
+        dy = 0;
+      }
+
+      if ((key === 'ArrowDown' || key.toLowerCase() === 's') && !goingUp) {
+        dx = 0;
+        dy = 1;
+      }
+
+      if (key.toLowerCase() === 'r') initGame();
     });
 
     async function showGameOverScreen() {
