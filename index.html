@@ -21,6 +21,7 @@
       align-items: center;
       justify-content: center;
     }
+    /* Game area and controls */
     #game-container {
       flex: 1;
       max-width: 600px;
@@ -39,6 +40,20 @@
       background: #222;
       display: block;
     }
+    .button-group {
+      display: flex;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .button-group button {
+      background: #0f0;
+      color: #222;
+      border: none;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    /* Leaderboard area */
     #leaderboard-container {
       width: 200px;
       padding-left: 16px;
@@ -56,15 +71,6 @@
       padding: 4px;
       text-align: center;
     }
-    button {
-      background: #0f0;
-      color: #222;
-      border: none;
-      padding: 6px 12px;
-      margin: 4px 0;
-      cursor: pointer;
-      font-size: 12px;
-    }
     .fade-out {
       opacity: 0;
       transition: opacity 0.4s ease;
@@ -73,7 +79,7 @@
     #mobile-controls {
       display: none;
     }
-    /* Responsive mobile layout */
+    /* Responsive: mobile layout */
     @media (max-width: 768px) {
       .main-container {
         flex-direction: column;
@@ -82,16 +88,14 @@
       }
       #game-container {
         width: 100%;
-        margin-bottom: 16px;
       }
       .controls-hint {
         font-size: 14px;
         margin-bottom: 12px;
       }
-      #leaderboard-container {
-        width: 100%;
-        padding: 0;
-        margin-top: 16px;
+      .button-group {
+        order: 2;
+        margin: 8px 0;
       }
       /* show and enlarge mobile arrows */
       #mobile-controls {
@@ -100,12 +104,19 @@
         grid-template-rows: 64px 64px;
         gap: 12px;
         margin: 12px 0;
+        order: 3;
       }
       #mobile-controls button {
         width: 64px;
         height: 64px;
         font-size: 32px;
         line-height: 64px;
+      }
+      #leaderboard-container {
+        width: 100%;
+        padding: 0;
+        margin-top: 16px;
+        order: 4;
       }
     }
   </style>
@@ -115,16 +126,18 @@
     <div id="game-container">
       <div class="controls-hint">Arrows or WASD to move • R to restart</div>
       <canvas id="game-canvas"></canvas>
-    </div>
-    <div id="leaderboard-container">
-      <button id="play-again-button" style="display:none;">Play Again</button>
-      <button id="full-screen-button">Full Screen</button>
+      <div class="button-group">
+        <button id="play-again-button" style="display:none;">Play Again</button>
+        <button id="full-screen-button">Full Screen</button>
+      </div>
       <div id="mobile-controls">
         <button id="mobile-up" aria-label="Up">↑</button>
         <button id="mobile-left" aria-label="Left">←</button>
         <button id="mobile-down" aria-label="Down">↓</button>
         <button id="mobile-right" aria-label="Right">→</button>
       </div>
+    </div>
+    <div id="leaderboard-container">
       <div id="leaderboard"></div>
     </div>
   </div>
@@ -178,24 +191,25 @@
     window.addEventListener('resize',()=>{clearTimeout(resizeCanvas._tid);resizeCanvas._tid=setTimeout(resizeCanvas,100);} );
     resizeCanvas();
 
-    function draw(){ctx.fillStyle=BG_COLOR;ctx.fillRect(0,0,logicalW,logicalH);ctx.fillStyle=SNAKE_COLOR;snake.forEach(s=>ctx.fillRect(s.x*GRID_SIZE,s.y*GRID_SIZE,GRID_SIZE,GRID_SIZE));ctx.fillStyle=FOOD_COLOR;ctx.fillRect(food.x*GRID_SIZE,food.y*GRID_SIZE,GRID_SIZE,GRID_SIZE);}    
-    function update(){const head={x:snake[0].x+dx,y:snake[0].y+dy};snake.unshift(head);if(head.x===food.x&&head.y===food.y){score++;placeFood();}else snake.pop();if(head.x<0||head.y<0||head.x>=cols||head.y>=rows||snake.slice(1).some(s=>s.x===head.x&&s.y===head.y))gameOver=true;}    
-    function loop(ts){if(gameOver)return showGameOverScreen();if(ts-lastTime>speed){lastTime=ts;update();draw();}requestAnimationFrame(loop);}    
-    function placeFood(){do{food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};}while(snake.some(s=>s.x===food.x&&s.y===food.y));}    
+    function draw(){ ctx.fillStyle=BG_COLOR; ctx.fillRect(0,0,logicalW,logicalH); ctx.fillStyle=SNAKE_COLOR; snake.forEach(s=>ctx.fillRect(s.x*GRID_SIZE,s.y*GRID_SIZE,GRID_SIZE,GRID_SIZE)); ctx.fillStyle=FOOD_COLOR; ctx.fillRect(food.x*GRID_SIZE,food.y*GRID_SIZE,GRID_SIZE,GRID_SIZE); }
+    function update(){ const head={x:snake[0].x+dx,y:snake[0].y+dy}; snake.unshift(head); if(head.x===food.x&&head.y===food.y){ score++; placeFood(); } else snake.pop(); if(head.x<0||head.y<0||head.x>=cols||head.y>=rows||snake.slice(1).some(s=>s.x===head.x&&s.y===head.y)) gameOver=true; }
+    function loop(ts){ if(gameOver)return showGameOverScreen(); if(ts-lastTime>speed){ lastTime=ts; update(); draw(); } requestAnimationFrame(loop); }
+    function placeFood(){ do{ food={x:Math.floor(Math.random()*cols), y:Math.floor(Math.random()*rows)}; } while(snake.some(s=>s.x===food.x&&s.y===food.y)); }
 
-    function updateLeaderboardDisplay(data){const div=document.getElementById('leaderboard');div.innerHTML='';const tbl=document.createElement('table');const hdr=tbl.insertRow();['#','Name','Score'].forEach(t=>hdr.insertCell().textContent=t);data.forEach((e,i)=>{const r=tbl.insertRow();[i+1,e.name,e.score].forEach(v=>r.insertCell().textContent=v);});div.appendChild(tbl);try{localStorage.setItem('leaderboard',JSON.stringify(data));}catch{};}    
-    async function fetchLeaderboard(){const ref=collection(db,'leaderboard');const qTop=query(ref,orderBy('score','desc'),limit(10));const snap=await getDocs(qTop);return snap.docs.map(d=>d.data());}    
-    async function submitScore(){try{const ref=collection(db,'leaderboard');const qName=query(ref,where('name','==',playerName));const snap=await getDocs(qName);if(!snap.empty){const docRef=doc(db,'leaderboard',snap.docs[0].id);const oldScore=snap.docs[0].data().score;if(score>oldScore)await updateDoc(docRef,{score});}else await addDoc(ref,{name:playerName,score,timestamp:new Date()});}catch(e){console.warn('Submit failed',e);}}    
-    function initGame(){if(!playerName)playerName=prompt('Enter your name:','Guest')||'Guest';snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}];placeFood();dx=dy=0;score=0;gameOver=false;lastTime=0;document.getElementById('play-again-button').style.display='none';draw();requestAnimationFrame(loop);}    
-    document.addEventListener('keydown',e=>{const k=e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();const up=dy===-1,down=dy===1,left=dx===-1,right=dx===1;if((k==='ArrowLeft'||k==='a')&&!right){dx=-1;dy=0;}if((k==='ArrowUp'||k==='w')&&!down){dx=0;dy=-1;}if((k==='ArrowRight'||k==='d')&&!left){dx=1;dy=0;}if((k==='ArrowDown'||k==='s')&&!up){dx=0;dy=1;}if(k.toLowerCase()==='r')initGame();});    
+    function updateLeaderboardDisplay(data){ const div=document.getElementById('leaderboard'); div.innerHTML=''; const tbl=document.createElement('table'); const hdr=tbl.insertRow(); ['#','Name','Score'].forEach(t=>hdr.insertCell().textContent=t); data.forEach((e,i)=>{ const r=tbl.insertRow(); [i+1,e.name,e.score].forEach(v=>r.insertCell().textContent=v); }); div.appendChild(tbl); try{ localStorage.setItem('leaderboard',JSON.stringify(data)); }catch{} }
+    async function fetchLeaderboard(){ const ref=collection(db,'leaderboard'); const qTop=query(ref,orderBy('score','desc'),limit(10)); const snap=await getDocs(qTop); return snap.docs.map(d=>d.data()); }
+    async function submitScore(){ try{ const ref=collection(db,'leaderboard'); const qName=query(ref,where('name','==',playerName)); const snap=await getDocs(qName); if(!snap.empty){ const docRef=doc(db,'leaderboard',snap.docs[0].id); const oldScore=snap.docs[0].data().score; if(score>oldScore) await updateDoc(docRef,{score}); } else await addDoc(ref,{name:playerName,score,timestamp:new Date()}); }catch(e){ console.warn('Submit failed',e); } }
+
+    function initGame(){ if(!playerName) playerName=prompt('Enter your name:','Guest')||'Guest'; snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}]; placeFood(); dx=dy=0; score=0; gameOver=false; lastTime=0; document.getElementById('play-again-button').style.display='none'; draw(); requestAnimationFrame(loop); }
+    document.addEventListener('keydown',e=>{ const k=e.key; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)) e.preventDefault(); const up=dy===-1, down=dy===1, left=dx===-1, right=dx===1; if((k==='ArrowLeft'||k==='a')&&!right){dx=-1;dy=0;} if((k==='ArrowUp'||k==='w')&&!down){dx=0;dy=-1;} if((k==='ArrowRight'||k==='d')&&!left){dx=1;dy=0;} if((k==='ArrowDown'||k==='s')&&!up){dx=0;dy=1;} if(k.toLowerCase()==='r') initGame(); });
     document.getElementById('mobile-up').addEventListener('click',()=>{if(dy!==1){dx=0;dy=-1;}});
     document.getElementById('mobile-left').addEventListener('click',()=>{if(dx!==1){dx=-1;dy=0;}});
     document.getElementById('mobile-down').addEventListener('click',()=>{if(dy!==-1){dx=0;dy=1;}});
     document.getElementById('mobile-right').addEventListener('click',()=>{if(dx!==-1){dx=1;dy=0;}});
-    async function showGameOverScreen(){canvas.classList.add('fade-out');await new Promise(r=>setTimeout(r,400));ctx.fillStyle=BG_COLOR;ctx.fillRect(0,0,logicalW,logicalH);ctx.fillStyle=SNAKE_COLOR;ctx.font="24px 'Press Start 2P'";ctx.textAlign='center';ctx.fillText('GAME OVER',logicalW/2,logicalH/2-20);ctx.fillText('Score:'+score,logicalW/2,logicalH/2+10);await submitScore();fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{});document.getElementById('play-again-button').style.display='block';canvas.classList.remove('fade-out');}    
-    document.getElementById('full-screen-button').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();});
+    async function showGameOverScreen(){ canvas.classList.add('fade-out'); await new Promise(r=>setTimeout(r,400)); ctx.fillStyle=BG_COLOR; ctx.fillRect(0,0,logicalW,logicalH); ctx.fillStyle=SNAKE_COLOR; ctx.font="24px 'Press Start 2P'"; ctx.textAlign='center'; ctx.fillText('GAME OVER',logicalW/2,logicalH/2-20); ctx.fillText('Score:'+score,logicalW/2,logicalH/2+10); await submitScore(); fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{}); document.getElementById('play-again-button').style.display='block'; canvas.classList.remove('fade-out'); }
+    document.getElementById('full-screen-button').addEventListener('click',()=>{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); });
     document.getElementById('play-again-button').addEventListener('click',initGame);
-    initGame();fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{const c=localStorage.getItem('leaderboard');if(c)updateLeaderboardDisplay(JSON.parse(c));else document.getElementById('leaderboard').innerHTML='<p>Offline Mode</p>';});
+    initGame(); fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{ const c=localStorage.getItem('leaderboard'); if(c) updateLeaderboardDisplay(JSON.parse(c)); else document.getElementById('leaderboard').innerHTML='<p>Offline Mode</p>'; });
   </script>
 </body>
 </html>
