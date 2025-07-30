@@ -19,6 +19,7 @@
       height: 100%;
       align-items: center;
       justify-content: center;
+      flex-direction: row;
     }
     #game-container {
       flex: 1;
@@ -87,13 +88,40 @@
     #mobile-left  { grid-column: 1; grid-row: 2; }
     #mobile-down  { grid-column: 2; grid-row: 2; }
     #mobile-right { grid-column: 3; grid-row: 2; }
+
+    /* Responsive: switch layout on mobile */
+    @media (max-width: 768px) {
+      .main-container {
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 16px;
+      }
+      #game-container {
+        max-width: 100%;
+        width: 100%;
+      }
+      .controls-hint {
+        bottom: -28px;
+        font-size: 9px;
+        left: 12px;
+      }
+      #leaderboard-container {
+        width: 100%;
+        padding-left: 0;
+        margin-top: 16px;
+      }
+      #mobile-controls {
+        margin-top: 8px;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="main-container">
     <div id="game-container">
       <canvas id="game-canvas"></canvas>
-      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
+      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
     </div>
     <div id="leaderboard-container">
       <div id="leaderboard"></div>
@@ -150,9 +178,7 @@
     const db = getFirestore(app);
 
     // Enable offline persistence
-    enableIndexedDbPersistence(db).catch(err => {
-      console.warn('Persistence failed:', err.code);
-    });
+    enableIndexedDbPersistence(db).catch(err => console.warn('Persistence failed:', err.code));
 
     // Game constants
     const GRID_SIZE = 20;
@@ -160,7 +186,7 @@
     const FOOD_COLOR = "#f00";
     const BG_COLOR = "#222";
 
-    // State
+    // State variables
     let snake = [];
     let food = {};
     let score = 0;
@@ -174,11 +200,12 @@
     const ratio = window.devicePixelRatio || 1;
     let cols, rows, logicalW, logicalH;
 
-    // DOM refs
+    // DOM references
     const container = document.getElementById('game-container');
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
 
+    // Resize canvas with HiDPI support
     function resizeCanvas() {
       const w = Math.floor(container.clientWidth / GRID_SIZE) * GRID_SIZE;
       const h = Math.floor(container.clientWidth * 0.75 / GRID_SIZE) * GRID_SIZE;
@@ -192,13 +219,13 @@
       cols = logicalW / GRID_SIZE;
       rows = logicalH / GRID_SIZE;
     }
-
     window.addEventListener('resize', () => {
       clearTimeout(resizeCanvas._tid);
       resizeCanvas._tid = setTimeout(resizeCanvas, 100);
     });
     resizeCanvas();
 
+    // Draw snake and food
     function draw() {
       ctx.fillStyle = BG_COLOR;
       ctx.fillRect(0, 0, logicalW, logicalH);
@@ -208,6 +235,7 @@
       ctx.fillRect(food.x * GRID_SIZE, food.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
     }
 
+    // Update snake position and check collisions
     function update() {
       const head = { x: snake[0].x + dx, y: snake[0].y + dy };
       snake.unshift(head);
@@ -222,6 +250,7 @@
       }
     }
 
+    // Main game loop with fixed timestep
     function loop(ts) {
       if (gameOver) return showGameOverScreen();
       if (ts - lastTime > speed) {
@@ -232,12 +261,14 @@
       requestAnimationFrame(loop);
     }
 
+    // Place food at random empty location
     function placeFood() {
       do {
         food = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * rows) };
       } while (snake.some(s => s.x === food.x && s.y === food.y));
     }
 
+    // Update leaderboard UI and cache data
     function updateLeaderboardDisplay(data) {
       const div = document.getElementById('leaderboard');
       div.innerHTML = '';
@@ -252,6 +283,7 @@
       try { localStorage.setItem('leaderboard', JSON.stringify(data)); } catch {};
     }
 
+    // Fetch top scores from Firestore
     async function fetchLeaderboard() {
       const ref = collection(db, 'leaderboard');
       const qTop = query(ref, orderBy('score','desc'), limit(10));
@@ -259,6 +291,7 @@
       return snap.docs.map(d => d.data());
     }
 
+    // Submit score to Firestore (offline-enabled)
     async function submitScore() {
       try {
         const refCol = collection(db, 'leaderboard');
@@ -276,6 +309,7 @@
       }
     }
 
+    // Initialize or restart game
     function initGame() {
       if (!playerName) playerName = prompt('Enter your name:', 'Guest') || 'Guest';
       snake = [{ x: Math.floor(cols/2), y: Math.floor(rows/2) }];
@@ -295,18 +329,19 @@
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) e.preventDefault();
       const goingUp = dy === -1, goingDown = dy === 1, goingLeft = dx === -1, goingRight = dx === 1;
       if ((key === 'ArrowLeft' || key.toLowerCase() === 'a') && !goingRight) { dx = -1; dy = 0; }
-      if ((key === 'ArrowUp' || key.toLowerCase() === 'w') && !goingDown) { dx = 0; dy = -1; }
-      if ((key === 'ArrowRight' || key.toLowerCase() === 'd') && !goingLeft) { dx = 1; dy = 0; }
-      if ((key === 'ArrowDown' || key.toLowerCase() === 's') && !goingUp) { dx = 0; dy = 1; }
+      if ((key === 'ArrowUp'   || key.toLowerCase() === 'w') && !goingDown)  { dx = 0;  dy = -1; }
+      if ((key === 'ArrowRight'|| key.toLowerCase() === 'd') && !goingLeft)  { dx = 1;  dy = 0; }
+      if ((key === 'ArrowDown' || key.toLowerCase() === 's') && !goingUp)    { dx = 0;  dy = 1; }
       if (key.toLowerCase() === 'r') initGame();
     });
 
-    // Mobile button controls
+    // Mobile touch controls
     document.getElementById('mobile-up').addEventListener('click',    () => { if (dy !== 1) { dx = 0; dy = -1; } });
     document.getElementById('mobile-left').addEventListener('click',  () => { if (dx !== 1) { dx = -1; dy = 0; } });
     document.getElementById('mobile-down').addEventListener('click',  () => { if (dy !== -1){ dx = 0; dy = 1; } });
     document.getElementById('mobile-right').addEventListener('click', () => { if (dx !== -1){ dx = 1; dy = 0; } });
 
+    // Display game over and leaderboard
     async function showGameOverScreen() {
       canvas.classList.add('fade-out');
       await new Promise(r => setTimeout(r, 400));
@@ -323,18 +358,18 @@
       canvas.classList.remove('fade-out');
     }
 
-    // Fullscreen & play again
+    // Fullscreen & replay buttons
     document.getElementById('full-screen-button').addEventListener('click', () => {
       document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     });
     document.getElementById('play-again-button').addEventListener('click', initGame);
 
-    // Start and leaderboard fetch with fallback
+    // Start game & load leaderboard with fallback
     initGame();
     fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => {
       const cached = localStorage.getItem('leaderboard');
       if (cached) {
-        try { updateLeaderboardDisplay(JSON.parse(cached)); } catch {}
+        try { updateLeaderboardDisplay(JSON.parse(cached)); } catch {};
       } else {
         document.getElementById('leaderboard').innerHTML = '<p>Offline Mode: Leaderboard not available.</p>';
       }
