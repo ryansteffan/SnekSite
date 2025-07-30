@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Retro Blocky Snake</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
@@ -16,25 +16,23 @@
     }
     .main-container {
       display: flex;
+      flex-direction: row;
       height: 100%;
       align-items: center;
       justify-content: center;
-      flex-direction: row;
     }
     #game-container {
       flex: 1;
       max-width: 600px;
-      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
     .controls-hint {
-      position: relative;
       margin-bottom: 8px;
+      font-size: 12px;
+      opacity: 0.9;
       text-align: center;
-      font-size: 10px;
-      opacity: 0.8;
     }
     #game-canvas {
       border: 2px solid #0f0;
@@ -64,8 +62,8 @@
       border: none;
       padding: 6px 12px;
       margin: 4px 0;
-      font-size: 12px;
       cursor: pointer;
+      font-size: 12px;
     }
     .fade-out {
       opacity: 0;
@@ -75,7 +73,7 @@
     #mobile-controls {
       display: none;
     }
-    /* Responsive: mobile layout */
+    /* Responsive mobile layout */
     @media (max-width: 768px) {
       .main-container {
         flex-direction: column;
@@ -83,30 +81,31 @@
         justify-content: flex-start;
       }
       #game-container {
-        max-width: 100%;
+        width: 100%;
         margin-bottom: 16px;
       }
       .controls-hint {
-        font-size: 12px;
+        font-size: 14px;
         margin-bottom: 12px;
       }
       #leaderboard-container {
         width: 100%;
-        padding-left: 0;
+        padding: 0;
         margin-top: 16px;
       }
+      /* show and enlarge mobile arrows */
       #mobile-controls {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        grid-template-rows: repeat(2, auto);
-        gap: 8px;
-        margin-top: 12px;
+        grid-template-columns: 64px 64px 64px;
+        grid-template-rows: 64px 64px;
+        gap: 12px;
+        margin: 12px 0;
       }
       #mobile-controls button {
-        width: 48px;
-        height: 48px;
-        font-size: 24px;
-        line-height: 48px;
+        width: 64px;
+        height: 64px;
+        font-size: 32px;
+        line-height: 64px;
       }
     }
   </style>
@@ -114,7 +113,7 @@
 <body>
   <div class="main-container">
     <div id="game-container">
-      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
+      <div class="controls-hint">Arrows or WASD to move • R to restart</div>
       <canvas id="game-canvas"></canvas>
     </div>
     <div id="leaderboard-container">
@@ -143,19 +142,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore,
-      enableIndexedDbPersistence,
-      collection,
-      addDoc,
-      getDocs,
-      query,
-      orderBy,
-      limit,
-      where,
-      updateDoc,
-      doc
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, enableIndexedDbPersistence, collection, addDoc, getDocs, query, orderBy, limit, where, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Firebase config
     const firebaseConfig = {
@@ -170,98 +157,45 @@
     };
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+    enableIndexedDbPersistence(db).catch(e => console.warn('Persistence failed', e.code));
 
-    // Enable offline persistence
-    enableIndexedDbPersistence(db).catch(err => console.warn('Persistence failed', err.code));
-
-    // Game constants
-    const GRID_SIZE = 20;
-    const SNAKE_COLOR = "#0f0";
-    const FOOD_COLOR = "#f00";
-    const BG_COLOR = "#222";
-
-    // State
-    let snake = [];
-    let food = {};
-    let score = 0;
-    let dx = 0, dy = 0;
-    let gameOver = false;
-    let playerName = '';
-    let speed = 100;
-    let lastTime = 0;
-
-    // HiDPI & grid dims
-    const ratio = window.devicePixelRatio || 1;
+    const GRID_SIZE=20, SNAKE_COLOR='#0f0', FOOD_COLOR='#f00', BG_COLOR='#222';
+    let snake=[], food={}, score=0, dx=0, dy=0, gameOver=false, playerName='', speed=100, lastTime=0;
+    const ratio=window.devicePixelRatio||1;
     let cols, rows, logicalW, logicalH;
+    const container=document.getElementById('game-container');
+    const canvas=document.getElementById('game-canvas');
+    const ctx=canvas.getContext('2d');
 
-    // DOM refs
-    const container = document.getElementById('game-container');
-    const canvas = document.getElementById('game-canvas');
-    const ctx = canvas.getContext('2d');
-
-    function resizeCanvas() {
-      const w = Math.floor(container.clientWidth / GRID_SIZE) * GRID_SIZE;
-      const h = Math.floor(container.clientWidth * 0.75 / GRID_SIZE) * GRID_SIZE;
-      canvas.style.width = w + 'px';
-      canvas.style.height = h + 'px';
-      canvas.width = w * ratio;
-      canvas.height = h * ratio;
-      ctx.scale(ratio, ratio);
-      logicalW = canvas.width / ratio;
-      logicalH = canvas.height / ratio;
-      cols = logicalW / GRID_SIZE;
-      rows = logicalH / GRID_SIZE;
+    function resizeCanvas(){
+      const w=Math.floor(container.clientWidth/GRID_SIZE)*GRID_SIZE;
+      const h=Math.floor(container.clientWidth*0.75/GRID_SIZE)*GRID_SIZE;
+      canvas.style.width=w+'px'; canvas.style.height=h+'px';
+      canvas.width=w*ratio; canvas.height=h*ratio; ctx.scale(ratio,ratio);
+      logicalW=canvas.width/ratio; logicalH=canvas.height/ratio;
+      cols=logicalW/GRID_SIZE; rows=logicalH/GRID_SIZE;
     }
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeCanvas._tid);
-      resizeCanvas._tid = setTimeout(resizeCanvas, 100);
-    });
+    window.addEventListener('resize',()=>{clearTimeout(resizeCanvas._tid);resizeCanvas._tid=setTimeout(resizeCanvas,100);} );
     resizeCanvas();
 
-    function draw() {
-      ctx.fillStyle = BG_COLOR;
-      ctx.fillRect(0, 0, logicalW, logicalH);
-      ctx.fillStyle = SNAKE_COLOR;
-      snake.forEach(s => ctx.fillRect(s.x * GRID_SIZE, s.y * GRID_SIZE, GRID_SIZE, GRID_SIZE));
-      ctx.fillStyle = FOOD_COLOR;
-      ctx.fillRect(food.x * GRID_SIZE, food.y * GRID_SIZE, GRID_SIZE, GRID_SIZE);
-    }
+    function draw(){ctx.fillStyle=BG_COLOR;ctx.fillRect(0,0,logicalW,logicalH);ctx.fillStyle=SNAKE_COLOR;snake.forEach(s=>ctx.fillRect(s.x*GRID_SIZE,s.y*GRID_SIZE,GRID_SIZE,GRID_SIZE));ctx.fillStyle=FOOD_COLOR;ctx.fillRect(food.x*GRID_SIZE,food.y*GRID_SIZE,GRID_SIZE,GRID_SIZE);}    
+    function update(){const head={x:snake[0].x+dx,y:snake[0].y+dy};snake.unshift(head);if(head.x===food.x&&head.y===food.y){score++;placeFood();}else snake.pop();if(head.x<0||head.y<0||head.x>=cols||head.y>=rows||snake.slice(1).some(s=>s.x===head.x&&s.y===head.y))gameOver=true;}    
+    function loop(ts){if(gameOver)return showGameOverScreen();if(ts-lastTime>speed){lastTime=ts;update();draw();}requestAnimationFrame(loop);}    
+    function placeFood(){do{food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};}while(snake.some(s=>s.x===food.x&&s.y===food.y));}    
 
-    function update() {
-      const head = { x: snake[0].x + dx, y: snake[0].y + dy };
-      snake.unshift(head);
-      if (head.x === food.x && head.y === food.y) { score++; placeFood(); } else { snake.pop(); }
-      if (head.x < 0 || head.y < 0 || head.x >= cols || head.y >= rows || snake.slice(1).some(s => s.x===head.x && s.y===head.y)) {
-        gameOver = true;
-      }
-    }
-
-    function loop(ts) {
-      if (gameOver) return showGameOverScreen();
-      if (ts - lastTime > speed) { lastTime = ts; update(); draw(); }
-      requestAnimationFrame(loop);
-    }
-
-    function placeFood() { do { food = { x: Math.floor(Math.random()*cols), y: Math.floor(Math.random()*rows) }; } while (snake.some(s=>s.x===food.x && s.y===food.y)); }
-
-    function updateLeaderboardDisplay(data) { /* implementation same as before */ }
-    async function fetchLeaderboard() { /* implementation ... */ }
-    async function submitScore() { /* ... */ }
-
-    function initGame() { /* ... */ }
-    document.addEventListener('keydown', e => { /* ... */ });
-    document.getElementById('mobile-up').addEventListener('click', () => { if(dy!==1){dx=0;dy=-1;} });
-    document.getElementById('mobile-left').addEventListener('click', ()=>{ if(dx!==1){dx=-1;dy=0;} });
-    document.getElementById('mobile-down').addEventListener('click', ()=>{ if(dy!==-1){dx=0;dy=1;} });
-    document.getElementById('mobile-right').addEventListener('click', ()=>{ if(dx!==-1){dx=1;dy=0;} });
-
-    async function showGameOverScreen() { /* ... */ }
-    document.getElementById('full-screen-button').addEventListener('click', ()=>{/* ... */});
-    document.getElementById('play-again-button').addEventListener('click', initGame);
-
-    // Start
-    initGame();
-    fetchLeaderboard().then(updateLeaderboardDisplay).catch(() => { /* ... */ });
+    function updateLeaderboardDisplay(data){const div=document.getElementById('leaderboard');div.innerHTML='';const tbl=document.createElement('table');const hdr=tbl.insertRow();['#','Name','Score'].forEach(t=>hdr.insertCell().textContent=t);data.forEach((e,i)=>{const r=tbl.insertRow();[i+1,e.name,e.score].forEach(v=>r.insertCell().textContent=v);});div.appendChild(tbl);try{localStorage.setItem('leaderboard',JSON.stringify(data));}catch{};}    
+    async function fetchLeaderboard(){const ref=collection(db,'leaderboard');const qTop=query(ref,orderBy('score','desc'),limit(10));const snap=await getDocs(qTop);return snap.docs.map(d=>d.data());}    
+    async function submitScore(){try{const ref=collection(db,'leaderboard');const qName=query(ref,where('name','==',playerName));const snap=await getDocs(qName);if(!snap.empty){const docRef=doc(db,'leaderboard',snap.docs[0].id);const oldScore=snap.docs[0].data().score;if(score>oldScore)await updateDoc(docRef,{score});}else await addDoc(ref,{name:playerName,score,timestamp:new Date()});}catch(e){console.warn('Submit failed',e);}}    
+    function initGame(){if(!playerName)playerName=prompt('Enter your name:','Guest')||'Guest';snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}];placeFood();dx=dy=0;score=0;gameOver=false;lastTime=0;document.getElementById('play-again-button').style.display='none';draw();requestAnimationFrame(loop);}    
+    document.addEventListener('keydown',e=>{const k=e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();const up=dy===-1,down=dy===1,left=dx===-1,right=dx===1;if((k==='ArrowLeft'||k==='a')&&!right){dx=-1;dy=0;}if((k==='ArrowUp'||k==='w')&&!down){dx=0;dy=-1;}if((k==='ArrowRight'||k==='d')&&!left){dx=1;dy=0;}if((k==='ArrowDown'||k==='s')&&!up){dx=0;dy=1;}if(k.toLowerCase()==='r')initGame();});    
+    document.getElementById('mobile-up').addEventListener('click',()=>{if(dy!==1){dx=0;dy=-1;}});
+    document.getElementById('mobile-left').addEventListener('click',()=>{if(dx!==1){dx=-1;dy=0;}});
+    document.getElementById('mobile-down').addEventListener('click',()=>{if(dy!==-1){dx=0;dy=1;}});
+    document.getElementById('mobile-right').addEventListener('click',()=>{if(dx!==-1){dx=1;dy=0;}});
+    async function showGameOverScreen(){canvas.classList.add('fade-out');await new Promise(r=>setTimeout(r,400));ctx.fillStyle=BG_COLOR;ctx.fillRect(0,0,logicalW,logicalH);ctx.fillStyle=SNAKE_COLOR;ctx.font="24px 'Press Start 2P'";ctx.textAlign='center';ctx.fillText('GAME OVER',logicalW/2,logicalH/2-20);ctx.fillText('Score:'+score,logicalW/2,logicalH/2+10);await submitScore();fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{});document.getElementById('play-again-button').style.display='block';canvas.classList.remove('fade-out');}    
+    document.getElementById('full-screen-button').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();});
+    document.getElementById('play-again-button').addEventListener('click',initGame);
+    initGame();fetchLeaderboard().then(updateLeaderboardDisplay).catch(()=>{const c=localStorage.getItem('leaderboard');if(c)updateLeaderboardDisplay(JSON.parse(c));else document.getElementById('leaderboard').innerHTML='<p>Offline Mode</p>';});
   </script>
 </body>
 </html>
